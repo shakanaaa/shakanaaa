@@ -69,7 +69,7 @@ def measure(text, size, weight="800", track=0.0):
     return w - track * size if text else 0.0
 
 
-def text_path(text, x, y, size, weight="800", fill=BONE, track=0.0, anchor="s", extra=""):
+def text_path(text, x, y, size, weight="800", fill=BONE, track=0.0, anchor="s", extra="", sy=1.0):
     w = measure(text, size, weight, track)
     if anchor == "m":
         x -= w / 2
@@ -82,7 +82,7 @@ def text_path(text, x, y, size, weight="800", fill=BONE, track=0.0, anchor="s", 
         k = size / fc.upm
         if ch != " ":
             pen = SVGPathPen(fc.gs, ntos=_n)
-            tp = TransformPen(pen, (k, 0, 0, -k, pen_x, y))
+            tp = TransformPen(pen, (k, 0, 0, -k * sy, pen_x, y))
             fc.gs[fc.cmap[ord(ch)]].draw(tp)
             parts.append(pen.getCommands())
         pen_x += fc.adv(ch) * k + track * size

@@ -1,6 +1,8 @@
 import os, re, sys
 from lib import *
 from lib import _n
+import blob
+import matte
 
 OUT = sys.argv[1]
 os.makedirs(OUT + "/m", exist_ok=True)
@@ -36,17 +38,18 @@ def nav_chip(text, name):
     save(d, False)
 
 
-ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "art", "wallhaven-ml2j69.jpg")
+NOBG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "art", "wallhaven-ml2j69-nobg.png")
 
 
-def photo_uri(box, w, h, scale=2, quality=86):
-    """The artwork in its original colours, cropped to `box` (source pixels) and resized to w x h."""
-    from PIL import Image
-    import base64, io
-    im = Image.open(ART).convert("RGB").crop(box).resize((int(w * scale), int(h * scale)), Image.LANCZOS)
-    buf = io.BytesIO()
-    im.save(buf, "JPEG", quality=quality, optimize=True, progressive=True)
-    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+_MATTE = []
+
+
+def _matte():
+    if not _MATTE:
+        _MATTE.append(matte.build())
+    return _MATTE[0]
 
 
 def diamonds(d, cx, cy, u):
@@ -99,145 +102,161 @@ FACTS = (("Focus", "Full-stack development"), ("Creative", "Drawing & digital ar
 JP = ["好奇心でコードを書き、", "感情で創り、", "想像力で生きる。"]
 
 
+
+
+
+
+def bubble(d, x_right, x_left, y, side, text, fs, h, r):
+    w = measure(text, fs, "700") + 28
+    if side == "r":
+        x = x_right - 2 * r - 8 - w
+        ax = x_right - r
+    else:
+        x = x_left + 2 * r + 8
+        ax = x_left + r
+    d.rect(x, y, w, h, BLUE if side == "r" else INK2, h / 2.6, None if side == "r" else LINE, 1)
+    d.text(text, x + 14, y + h / 2 + fs * 0.35, fs, "700", BONE)
+    cy = y + h / 2
+    if side == "r":
+        d.add('<circle cx="%s" cy="%s" r="%s" fill="%s"/>' % (_n(ax), _n(cy), r, BONE))
+        d.text("V", ax, cy + r * 0.34, r * 0.95, "800", INK, 0, "m")
+    else:
+        d.add('<circle cx="%s" cy="%s" r="%s" fill="%s" stroke="%s" stroke-width="1.5"/>' % (_n(ax), _n(cy), r, BLUE, BONE))
+        d.text("R", ax, cy + r * 0.34, r * 0.95, "800", BONE, 0, "m")
+
+
+CHAT = [("r", "Hi Rizki!"), ("l", "Hello~ welcome."), ("r", "What do you make?"), ("l", "Code and art.")]
+PRINCIPLES = (("Code", "Curiosity"), ("Create", "Feeling"), ("Live", "Imagination"))
+
+
 def hero(mob):
     W = 480 if mob else 1000
     M = 20 if mob else 32
     cw = W - 2 * M
-    top_y, top_h = (20, 40) if mob else (24, 44)
-    box_y = top_y + top_h + (18 if mob else 22)
-    box_h = 112 if mob else 100
-    art_y = box_y + box_h + (22 if mob else 26)
-    art_h = 160 if mob else 300
-    art_b = art_y + art_h
-    iy = art_b + (30 if mob else 36)
+    sy = 1.32
+    word, tr = "RIZKI", -0.085
+    cap = 196 if mob else 420
+    bar_y = 24
+    logo = 40 if mob else 44
+    box_y = bar_y + logo + 22
+    box_h = 92 if mob else 96
+    top = box_y + box_h + (28 if mob else 34)
+    base = top + cap
+    my = base + (36 if mob else 44)
     if mob:
-        info_h = 112 + 3 * 46 + 22 + 3 * 24 + 8 + 56 + 4 * 46 + 28
+        meta_end = my + 532
+        slab_y = meta_end + 28
+        slab_h = 96
     else:
-        info_h = 262
-    slab_y = iy + info_h + (24 if mob else 28)
-    slab_h = 96 if mob else 108
-    H = round(slab_y + slab_h + 28)
+        slab_y = my + 244 + 44
+        slab_h = 112
+    H = round(slab_y + slab_h + 30)
     d = Doc("hero", W, H, "Rizki, developer dan artist dari Indonesia",
-            "Ilustrasi karakter berambut panjang dengan jubah hijau gelap menunjuk ke arah pembaca, dipotong menjadi tiga bentuk bulat besar. Rizki, Full-Stack Developer dan Digital Artist dari Indonesia, terbuka untuk proyek menarik. Code with curiosity, create with feeling, live with imagination.")
+            "Wordmark RIZKI berisi ilustrasi karakter berambut panjang dan jubah hijau gelap yang menunjuk ke arah pembaca. Rizki, Full-Stack Developer dan Digital Artist dari Indonesia, terbuka untuk proyek menarik. Code with curiosity, create with feeling, live with imagination.")
 
-    # ---- top bar: logo, menu, status
-    d.rect(M, top_y, top_h, top_h, BLUE, 8)
-    d.text("R", M + top_h / 2, top_y + top_h / 2 + (9 if mob else 10), 26 if mob else 28, "900", BONE, 0, "m")
-    mx = M + top_h + (18 if mob else 30)
-    fs = 14 if mob else 16
-    for i, (v, _) in enumerate(PRINCIPLES):
-        wgt = "800" if i == 1 else "500"
-        w = d.text(v, mx, top_y + top_h / 2 + fs * 0.35, fs, wgt, BONE if i == 1 else SOFT)
-        mx += w + (16 if mob else 30)
-    if not mob:
-        t = "Open to interesting projects"
-        pw = measure(t, 15, "700") + 58
-        px = W - M - pw
-        d.rect(px + 0.75, top_y + 0.75, pw - 1.5, top_h - 1.5, INK2, 10, BONE, 1.5)
-        d.add('<circle cx="%s" cy="%s" r="6" fill="%s"/>' % (_n(px + 22), top_y + top_h / 2, AMBER))
-        d.text(t, px + 38, top_y + top_h / 2 + 5.5, 15, "700", BONE)
+    # top bar: logo and a two-part badge
+    d.rect(M, bar_y, logo, logo, BLUE, 8)
+    d.text("R", M + logo / 2, bar_y + logo / 2 + 9, 26, "900", BONE, 0, "m")
+    pw = 176 if mob else 206
+    px = W - M - pw
+    d.rect(px + 0.75, bar_y + 2.75, pw - 1.5, logo - 5.5, "none", (logo - 5.5) / 2, BONE, 1.5)
+    d.rect(px + 4, bar_y + 6, 54, logo - 12, BLUE, (logo - 12) / 2)
+    d.text("ID", px + 31, bar_y + logo / 2 + 5, 14, "800", BONE, 0.04, "m")
+    d.text("Indonesia", px + 70, bar_y + logo / 2 + 6, 16, "700", BONE)
 
-    # ---- status box with segmented bar
-    d.rect(M + 0.75, box_y + 0.75, cw - 1.5, box_h - 1.5, "none", 12, BONE, 1.5)
-    px0 = M + (18 if mob else 24)
-    pw_ = cw - 2 * (18 if mob else 24)
-    label(d, "Now", px0, box_y + 28, 12, MUTE)
-    d.text("Deepening full-stack development", px0 + 46, box_y + 29, 15 if mob else 18, "700", BONE)
-    if not mob:
-        iw = measure("Indonesia", 18, "700")
-        tx = W - M - 24 - iw - 10 - 34
-        d.text("Indonesia", W - M - 24, box_y + 29, 18, "700", BONE, 0, "e")
-        d.rect(tx, box_y + 12, 34, 20, BLUE, 3)
-        d.text("ID", tx + 17, box_y + 27, 12, "800", BONE, 0.04, "m")
-        label(d, "Base", tx - 14, box_y + 28, 12, MUTE, "e")
-    gap = 8
-    sw = (pw_ - 2 * gap) / 3
-    for i, (v, p) in enumerate(PRINCIPLES):
-        x = px0 + i * (sw + gap)
-        d.rect(x, box_y + 44, sw, 10, SEGS[i], 5)
-        if mob:
-            d.text(v, x, box_y + 78, 14, "800", BONE)
-            d.text(p, x, box_y + 96, 12, "500", SOFT)
-        else:
-            wv = d.text(v, x, box_y + 82, 15, "800", BONE)
-            d.text(p, x + wv + 7, box_y + 82, 15, "500", SOFT)
-
-    # ---- artwork in three arches
+    # status box with a bar, like the upload box in the reference
+    d.rect(M + 0.75, box_y + 0.75, cw - 1.5, box_h - 1.5, "none", 10, BONE, 1.5)
+    ix = M + 24
+    iw = cw - 48
     if mob:
-        aw = (cw + 20) / 3
-        arches = [arch(M + i * (aw - 10), aw, art_y, art_b) for i in range(3)]
-        box = (0, 150, 1860, 150 + round(1860 * art_h / cw))
+        label(d, "Now", ix, box_y + 26, 11, MUTE)
+        d.text("Deepening full-stack development", ix, box_y + 46, 15, "700", BONE)
+        d.rect(ix, box_y + 58, iw, 26, BLUE, 13)
+        d.add('<circle cx="%s" cy="%s" r="5" fill="%s"/>' % (ix + 15, box_y + 71, AMBER))
+        d.text("Open to interesting projects", ix + 28, box_y + 76, 13, "700", BONE)
     else:
-        arches = [arch(M, 330, art_y, art_b, 150), arch(M + 312, 312, art_y, art_b), arch(M + 624, 312, art_y, art_b)]
-        box = (0, 222, 1860, 222 + round(1860 * art_h / cw))
-    d.defs.append('<clipPath id="art">%s</clipPath>' % "".join('<path d="%s"/>' % a for a in arches))
-    d.add('<image href="%s" x="%s" y="%s" width="%s" height="%s" preserveAspectRatio="none" clip-path="url(#art)"/>'
-          % (photo_uri(box, cw, art_h), M, art_y, cw, art_h))
-    for a in arches:
-        d.add('<path d="%s" fill="none" stroke="%s" stroke-width="2.5" stroke-linejoin="round"/>' % (a, BONE))
+        label(d, "Now", ix, box_y + 28, 12, MUTE)
+        d.text("Deepening full-stack development", ix, box_y + 50, 18, "700", BONE)
+        label(d, "Collab", ix + iw, box_y + 28, 12, MUTE, "e")
+        d.text("Open to interesting projects", ix + iw, box_y + 50, 18, "700", BONE, 0, "e")
+        d.rect(ix, box_y + 66, iw, 12, BLUE, 6)
+        d.add('<circle cx="%s" cy="%s" r="6" fill="%s"/>' % (ix + iw - 6, box_y + 72, AMBER))
 
-    # ---- info columns
-    if not mob:
-        c1, c2, c3 = M, M + 330, M + 640
-        d.text("Rizki //", c1, iy + 22, 26, "800", BONE, -0.01)
-        d.lines(["Full-Stack", "Developer", "& Digital Artist"], c1, iy + 70, 36, 40, "800", BONE, -0.02)
-        d.lines(JP, c1, iy + 184, 16, 26, "800", SOFT)
-        d.rect(c2, iy, 280, 3, BONE)
-        for i, (k, v) in enumerate(FACTS):
-            yy = iy + 36 + i * 62
-            label(d, k, c2, yy, 12, MUTE)
-            d.text(v, c2, yy + 25, 20, "700", BONE)
-        diamonds(d, c2 + 252, iy + 228, 14)
-        d.text("リズキ", c2, iy + 242, 28, "800", BONE)
-        d.rect(c3, iy, W - M - c3, 3, BONE)
-        d.text("Say hi.", W - M, iy + 44, 36, "900", BONE, -0.02, "e")
-        d.text("こんにちは", W - M, iy + 68, 14, "800", MUTE, 0, "e")
-        by = iy + 90
-        for side, t in MSGS:
-            bubble(d, side, t, (W - M) if side == "r" else c3, by, 15, 16, 36)
-            by += 40
-    else:
-        d.text("Rizki //", M, iy + 20, 24, "800", BONE, -0.01)
-        d.lines(["Full-Stack Developer", "& Digital Artist"], M, iy + 60, 30, 34, "800", BONE, -0.02)
-        yy = iy + 112
-        d.rect(M, yy, cw, 3, BONE)
-        for i, (k, v) in enumerate(FACTS):
-            y3 = yy + 30 + i * 46
-            label(d, k, M, y3, 12, MUTE)
-            d.text(v, M, y3 + 21, 18, "700", BONE)
-        diamonds(d, W - M - 44, yy + 56, 12)
-        d.text("リズキ", W - M, yy + 124, 24, "800", BONE, 0, "e")
-        jy = yy + 30 + 3 * 46 + 22
-        d.lines(JP, M, jy, 16, 24, "800", SOFT)
-        cy_ = jy + 3 * 24 + 8
-        d.rect(M, cy_, cw, 3, BONE)
-        d.text("Say hi.", M, cy_ + 40, 30, "900", BONE, -0.02)
-        d.text("こんにちは", W - M, cy_ + 38, 13, "800", MUTE, 0, "e")
-        by = cy_ + 56
-        for side, t in MSGS:
-            bubble(d, side, t, (W - M) if side == "r" else M, by, 14, 14, 34)
-            by += 46
+    # tall letters filled with the artwork; face, hair and hands are drawn in front of them
+    import io, base64
+    band = 36 if mob else 74
+    lt, lh = top + band, cap - band
+    ld = blob.tall_path(word, M, lt, cw, lh, 6 if mob else 14)
+    s = cw / 2952.0
+    sc = 1.5
+    dx = 115 * cw / 936.0                          # shifts the figure right so the face sits over the Z
+    ch = min(round(2952 * cap / cw), 1352)
+    fh = ch * s
+    full, pop = _matte()
 
-    # ---- bottom slab
+    def embed(arr):
+        buf = io.BytesIO()
+        matte.to_image(arr, int(cw * sc), int(fh * sc), crop_h=ch).save(buf, "WEBP", quality=86, method=4)
+        return "data:image/webp;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+    d.defs.append('<image id="fig" href="%s" x="%s" y="%s" width="%s" height="%s"/>' % (embed(full), _n(M + dx), top, cw, _n(fh)))
+    d.defs.append('<image id="fig2" href="%s" x="%s" y="%s" width="%s" height="%s"/>' % (embed(pop), _n(M + dx), top, cw, _n(fh)))
+    d.defs.append('<clipPath id="lt"><path d="%s"/></clipPath>' % ld)
+    d.add('<path d="%s" fill="%s"/>' % (ld, BONE))
+    d.add('<use href="#fig" clip-path="url(#lt)"/>')
+    d.add('<use href="#fig2"/>')
+    d.add('<path d="%s" fill="none" stroke="%s" stroke-width="2" stroke-linejoin="round" stroke-opacity="0.75"/>' % (ld, BONE))
+
     if not mob:
+        c1, c2, c3 = M, M + 330, M + 660
+        d.text("Rizki //", c1, my + 24, 28, "800", BONE, -0.01)
+        d.lines(["Full-Stack", "Developer", "& Digital Artist"], c1, my + 76, 36, 40, "800", BONE, -0.02)
+        d.rect(c2, my, 280, 3, BONE)
+        diamonds(d, c2 + 16, my + 48, 13)
+        for i, (k, v) in enumerate((("Focus", "Full-stack development"), ("Creative", "Drawing & digital art"), ("Off-screen", "Anime"))):
+            yy = my + 38 + i * 62
+            label(d, k, c2 + 48, yy, 12, MUTE)
+            d.text(v, c2 + 48, yy + 25, 20, "700", BONE)
+        for i, (side, t) in enumerate(CHAT):
+            bubble(d, W - M, c3, my + i * 52, side, t, 15, 40, 16)
+        d.text("リズキ", c1, my + 242, 24, "800", BONE)
+        d.text("好奇心でコードを書き、感情で創り、想像力で生きる。", c2, my + 242, 17, "800", SOFT)
         slashes(d, M, slab_y, slab_h)
         sx0 = M + 188
         d.add('<path d="M%s %sH%s V%s H%s Z" fill="%s"/>' % (_n(sx0 + 34), slab_y, W - M, slab_y + slab_h, sx0, BLUE))
-        col = (W - M - sx0 - 70) / 3
-        for i, (k, v) in enumerate(FACTS):
+        col = (W - M - sx0 - 60) / 3
+        for i, (k, v) in enumerate(PRINCIPLES):
             x = sx0 + 56 + i * col
-            label(d, k, x, slab_y + 34, 12, BONE)
-            d.text(("Full-stack", "Digital art", "Anime")[i], x, slab_y + 78, 30, "900", BONE, -0.01)
+            if i:
+                d.rect(x - 22, slab_y + 24, 1.5, slab_h - 48, BLUE_HI)
+            label(d, k, x, slab_y + 38, 13, BONE)
+            assert measure(v, 30, "900", -0.01) < col - 26, v
+            d.text(v, x, slab_y + 80, 30, "900", BONE, -0.01)
     else:
+        d.text("Rizki //", M, my + 22, 24, "800", BONE, -0.01)
+        d.lines(["Full-Stack Developer", "& Digital Artist"], M, my + 62, 30, 34, "800", BONE, -0.02)
+        yy = my + 116
+        d.rect(M, yy, cw, 3, BONE)
+        diamonds(d, W - M - 22, yy + 50, 12)
+        for i, (k, v) in enumerate((("Focus", "Full-stack development"), ("Creative", "Drawing & digital art"), ("Off-screen", "Anime"))):
+            y3 = yy + 32 + i * 52
+            label(d, k, M, y3, 12, MUTE)
+            d.text(v, M, y3 + 22, 18, "700", BONE)
+        cy = yy + 32 + 3 * 52 + 6
+        for i, (side, t) in enumerate(CHAT[:3]):
+            bubble(d, W - M, M, cy + i * 46, side, t, 14, 36, 14)
+        jy = cy + 3 * 46 + 26
+        d.text("リズキ", M, jy, 22, "800", BONE)
+        d.lines(["好奇心でコードを書き、", "感情で創り、想像力で生きる。"], M, jy + 30, 15, 24, "800", SOFT)
         slashes(d, M, slab_y, 44)
         sx0 = M + 92
         d.add('<path d="M%s %sH%s V%s H%s Z" fill="%s"/>' % (_n(sx0 + 22), slab_y, W - M, slab_y + slab_h, sx0, BLUE))
-        col = (W - M - sx0 - 20) / 3
-        names = ("Full-stack", "Digital art", "Anime")
-        for i, (k, v) in enumerate(FACTS):
-            x = sx0 + 30 + i * (col - 4)
-            label(d, k, x, slab_y + 34, 11, BONE)
-            d.text(names[i], x, slab_y + 66, 16, "900", BONE, -0.01)
+        col = (W - M - sx0 - 16) / 3
+        for i, (k, v) in enumerate(PRINCIPLES):
+            x = sx0 + 30 + i * (col - 6)
+            label(d, k, x, slab_y + 32, 11, BONE)
+            assert measure(v, 14, "900", -0.01) < col - 4, v
+            d.text(v, x, slab_y + 62, 14, "900", BONE, -0.01)
     save(d, mob)
 
 
